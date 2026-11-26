@@ -40,6 +40,7 @@ services:
   # superkaraoke container calls out to this sidecar via HTTP.
   bgutil-pot:
     image: brainicism/bgutil-ytdlp-pot-provider:latest
+    pull_policy: always
     restart: unless-stopped
 
 volumes:
