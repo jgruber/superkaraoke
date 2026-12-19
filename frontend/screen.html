@@ -132,8 +132,17 @@
           :style="`width: ${(playProgress * 100).toFixed(2)}%`"
         ></div>
       </div>
-      <!-- Top-right: title + user -->
-      <div class="absolute top-5 right-5 text-right max-w-xs">
+      <!-- Top-right: title + user (visible only during the first and last 10% of the song) -->
+      <div
+        class="absolute top-5 right-5 text-right max-w-xs"
+        x-show="playProgress < 0.1 || playProgress > 0.9"
+        x-transition:enter="transition-opacity duration-500"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        x-transition:leave="transition-opacity duration-500"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+      >
         <div class="bg-black/60 backdrop-blur-sm rounded-xl px-4 py-3">
           <p class="text-xs text-gray-400 uppercase tracking-widest mb-0.5">Now Playing</p>
           <p class="text-white font-semibold leading-snug text-base" x-text="nowPlaying?.song?.title || nowPlaying?.title"></p>
@@ -141,9 +150,18 @@
         </div>
       </div>
 
-      <!-- Bottom-right: up next -->
+      <!-- Bottom-right: up next (visible only during the first and last 10% of the song) -->
       <template x-if="upNext">
-        <div class="absolute bottom-5 right-5 text-right max-w-xs">
+        <div
+          class="absolute bottom-5 right-5 text-right max-w-xs"
+          x-show="playProgress < 0.1 || playProgress > 0.9"
+          x-transition:enter="transition-opacity duration-500"
+          x-transition:enter-start="opacity-0"
+          x-transition:enter-end="opacity-100"
+          x-transition:leave="transition-opacity duration-500"
+          x-transition:leave-start="opacity-100"
+          x-transition:leave-end="opacity-0"
+        >
           <div class="bg-black/60 backdrop-blur-sm rounded-xl px-4 py-3">
             <p class="text-xs text-gray-400 uppercase tracking-widest mb-0.5">Up Next</p>
             <p class="text-white text-sm font-medium" x-text="upNext.title"></p>
