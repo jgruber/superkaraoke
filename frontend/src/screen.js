@@ -18,6 +18,16 @@ const WS_RECONNECT_MS = 3000
 const TIMESYNC_ROUNDS  = 5
 const TIMESYNC_INTERVAL_MS = 30000
 
+// Pre-roll gate: wait for a minimum seconds-ahead buffer before starting
+// playback. Constrained clients (Fire TV / Silk) stall on 1s segments if
+// playback begins the moment the first fragment is appended; a longer
+// pre-roll gives the decoder + WiFi headroom to absorb network jitter.
+const _UA = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+const _IS_CONSTRAINED = /\bSilk\b/i.test(_UA) || /\bAFT[A-Z0-9]+/i.test(_UA) || /Fire\s?TV/i.test(_UA)
+const PREROLL_TARGET_SEC = _IS_CONSTRAINED ? 5.0 : 1.5
+const PREROLL_MAX_WAIT_MS = 3000   // never block playback longer than this past play_at
+const PREROLL_POLL_MS = 150
+
 function initScreen() {
   return {
     // Connection / UI state
@@ -312,17 +322,54 @@ function initScreen() {
     },
 
     _doPlay() {
-      const p = this.video.play()
-      if (p !== undefined) {
-        p.catch(err => {
-          if (err.name === 'NotAllowedError') {
-            this.needsGesture = true
-            this._pendingPlay = true
-          } else {
-            console.warn('Play failed:', err)
-          }
-        })
+      // Pre-roll gate: on constrained devices (Fire TV / Silk) one-second
+      // HLS segments underrun almost immediately if playback begins at
+      // the instant the first fragment is appended. Delay play() until we
+      // have PREROLL_TARGET_SEC buffered ahead of currentTime, but never
+      // more than PREROLL_MAX_WAIT_MS past the scheduled start — a late
+      // start beats a stall.
+      const deadline = performance.now() + PREROLL_MAX_WAIT_MS
+
+      const bufferedAhead = () => {
+        const v = this.video
+        if (!v) return 0
+        const t = v.currentTime
+        const b = v.buffered
+        for (let i = 0; i < b.length; i++) {
+          if (t >= b.start(i) && t <= b.end(i)) return b.end(i) - t
+        }
+        return b.length ? Math.max(0, b.end(0) - t) : 0
       }
+
+      const startPlayback = () => {
+        const p = this.video.play()
+        if (p !== undefined) {
+          p.catch(err => {
+            if (err.name === 'NotAllowedError') {
+              this.needsGesture = true
+              this._pendingPlay = true
+            } else {
+              console.warn('Play failed:', err)
+            }
+          })
+        }
+      }
+
+      const tryPlay = () => {
+        const ahead = bufferedAhead()
+        if (ahead >= PREROLL_TARGET_SEC) {
+          console.info(`[preroll] ready: ${ahead.toFixed(2)}s buffered`)
+          startPlayback()
+          return
+        }
+        if (performance.now() >= deadline) {
+          console.info(`[preroll] deadline hit with ${ahead.toFixed(2)}s buffered, starting anyway`)
+          startPlayback()
+          return
+        }
+        this._playTimer = setTimeout(tryPlay, PREROLL_POLL_MS)
+      }
+      tryPlay()
     },
 
     unlockAndPlay() {
