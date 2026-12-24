@@ -159,10 +159,20 @@ def _build_ffmpeg_cmd(
     if kind == "cdg":
         return [
             "ffmpeg", "-loglevel", loglevel,
+            # CDG demuxer timing wobbles can produce non-zero first-frame
+            # PTS and a leading EXT-X-DISCONTINUITY in the HLS playlist,
+            # which made the first seconds of audio drop out until the
+            # player "jerked forward" past the tiny opening segments.
+            "-fflags", "+genpts",
             "-i", song["path"],
             "-i", song["cdg_path"],
             "-map", "1:v", "-map", "0:a",
             *_cdg_filters(semitones, av_offset_ms),
+            # Force video to constant 25 fps so the HLS segmenter cuts at
+            # true 1 s boundaries instead of emitting a 0.083 s first
+            # segment, and shift any residual negative DTS to zero.
+            "-r", "25", "-vsync", "cfr",
+            "-avoid_negative_ts", "make_zero",
             *_hls_output_args(out_dir),
         ]
     # AVI inputs are the only ones that actually need the discard/error-
