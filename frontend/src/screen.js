@@ -243,6 +243,7 @@ function initScreen() {
       console.info('[load] new stream:', url)
       this.video.pause()
       clearTimeout(this._playTimer)
+      this._stopEndWatchdog && this._stopEndWatchdog()
       this._destroyHls()
       this.playProgress = 0
 
@@ -256,11 +257,37 @@ function initScreen() {
           this.playProgress = Math.min(1, this.video.currentTime / dur)
         }
       }
-      this.video.onended = () => {
-        console.info('[video] onended @ currentTime=' + this.video.currentTime)
+      // Mark the song as ended exactly once, from whichever signal arrives
+      // first: the native 'ended' event (currentTime == duration), or the
+      // end-of-song watchdog below that catches cases where the video
+      // freezes a hair short of duration.
+      this._endedReported = false
+      const reportEnded = (reason) => {
+        if (this._endedReported) return
+        this._endedReported = true
+        this._stopEndWatchdog()
+        console.info(`[video] song_ended (${reason}) @ currentTime=${this.video.currentTime.toFixed(2)}/${(this._duration || this.video.duration || 0).toFixed(2)}`)
         if (this.ws?.readyState === WebSocket.OPEN) {
           this.ws.send(JSON.stringify({ type: 'song_ended' }))
         }
+      }
+      this._reportEnded = reportEnded
+
+      this.video.onended = () => {
+        const dur = this._duration || this.video.duration || 0
+        const ct = this.video.currentTime
+        // Guard against hls.js' default stall-nudge behavior landing
+        // currentTime past the end of the source buffer and firing 'ended'
+        // well before the song has actually finished. If we're far from
+        // the server-authoritative duration, resume instead of advancing
+        // the queue.
+        if (dur && ct < dur - 2) {
+          console.warn(`[video] spurious 'ended' at ${ct.toFixed(2)}s (duration ${dur.toFixed(2)}s); resuming`)
+          const p = this.video.play()
+          if (p !== undefined) p.catch(err => console.warn('resume failed:', err))
+          return
+        }
+        reportEnded('native ended')
       }
       this.video.onseeked = () => {
         console.info('[video] seeked → ' + this.video.currentTime.toFixed(2))
@@ -282,6 +309,18 @@ function initScreen() {
           lowLatencyMode: false,
           backBufferLength: 90,
           maxBufferLength: 60,
+          // Disable the 60-MB byte cap so the time cap (maxBufferLength)
+          // is what actually governs how far ahead we buffer; otherwise
+          // high-bitrate videos end up with only ~3 s of head-room on
+          // constrained devices.
+          maxBufferSize: 0,
+          // Stop hls.js from seeking forward on stalls. Its default
+          // (nudgeMaxRetry=3, maxBufferHole=0.1) skips ~1 s per stall on
+          // Silk, which jumps playback forward mid-song and cumulatively
+          // cuts off the end of each track. We'd rather pause briefly on
+          // a real underrun than silently fast-forward through content.
+          nudgeMaxRetry: 0,
+          maxBufferHole: 1.0,
           debug: false,
         })
         this._hls = hls
@@ -353,6 +392,7 @@ function initScreen() {
             }
           })
         }
+        this._startEndWatchdog()
       }
 
       const tryPlay = () => {
@@ -387,10 +427,56 @@ function initScreen() {
       this.playProgress = 0
       this._duration = 0
       clearTimeout(this._playTimer)
+      this._stopEndWatchdog()
       this._destroyHls()
       this.video.pause()
       this.video.removeAttribute('src')
       this.video.load()
+    },
+
+    // End-of-song watchdog: hls.js + <video> sometimes freeze a hair short
+    // of the server-reported duration (last fragment EOS vs. duration
+    // mismatch), which means 'ended' never fires and the queue would sit
+    // on a frozen last frame until the server's 2-hour safety timeout.
+    // Poll once a second while we're within the final few seconds of the
+    // song; if currentTime hasn't advanced for a bit and we're close to
+    // duration, treat the song as ended.
+    _startEndWatchdog() {
+      this._stopEndWatchdog()
+      let lastCt = -1
+      let stillSince = 0
+      this._endWatchdogTimer = setInterval(() => {
+        if (!this.video || this._endedReported) {
+          this._stopEndWatchdog()
+          return
+        }
+        const dur = this._duration || this.video.duration || 0
+        if (!dur || !isFinite(dur)) return
+        const ct = this.video.currentTime
+        const remaining = dur - ct
+        if (remaining > 3) {
+          lastCt = -1
+          stillSince = 0
+          return
+        }
+        if (Math.abs(ct - lastCt) < 0.05) {
+          stillSince += 1
+        } else {
+          lastCt = ct
+          stillSince = 0
+        }
+        // Within 3 s of duration AND no currentTime movement for ~2 s → done.
+        if (remaining < 3 && stillSince >= 2) {
+          this._reportEnded && this._reportEnded('end-watchdog')
+        }
+      }, 1000)
+    },
+
+    _stopEndWatchdog() {
+      if (this._endWatchdogTimer) {
+        clearInterval(this._endWatchdogTimer)
+        this._endWatchdogTimer = null
+      }
     },
 
     clearError() {
