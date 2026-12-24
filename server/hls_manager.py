@@ -54,11 +54,17 @@ def _video_chain(av_offset_ms: int) -> str:
 
 def _cdg_filters(semitones: int, av_offset_ms: int) -> list[str]:
     # Strip trailing silence from the backing MP3 (karaoke tracks often
-    # have several seconds of dead air baked in).
-    audio = _audio_chain(
-        semitones, av_offset_ms,
-        pre="silenceremove=stop_periods=-1:stop_duration=2:stop_threshold=-50dB",
-    )
+    # have several seconds of dead air baked in). The naive form
+    # `silenceremove=stop_periods=-1` also strips mid-track silences,
+    # which creates audio PTS jumps while the CDG video keeps running —
+    # the player then sees A/V drift and stutters. Reverse + strip-head +
+    # reverse drops only the tail silence, and `aresample=async=1000`
+    # absorbs any residual PTS jitter after the pitch/delay stages.
+    pre = ("areverse,"
+           "silenceremove=start_periods=1:start_duration=2:start_threshold=-50dB,"
+           "areverse,"
+           "aresample=async=1000")
+    audio = _audio_chain(semitones, av_offset_ms, pre=pre)
     video = _video_chain(av_offset_ms)
     args: list[str] = []
     if audio:

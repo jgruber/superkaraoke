@@ -33,6 +33,22 @@ class ConnectionManager:
 
     async def connect(self, ws: WebSocket, client_type: str = "user", name: str = ""):
         await ws.accept()
+        # Kick any earlier screen that was registered under the same name.
+        # Fire TV / Silk and some other browsers occasionally race a page
+        # load to open two WebSockets within milliseconds, which would then
+        # spin up two hls.js instances fighting over the same <video>
+        # element and cause the "jerky + flashing" playback. For screens,
+        # a given display name should have exactly one live socket.
+        if client_type == "screen" and name:
+            displaced = [w for w, info in self._connections.items()
+                         if info["client_type"] == "screen" and info["name"] == name]
+            for old in displaced:
+                log.info(f"WS connect: displacing earlier screen '{name}'")
+                self._connections.pop(old, None)
+                try:
+                    await old.close(code=4000, reason="replaced-by-newer-screen")
+                except Exception:
+                    pass
         self._connections[ws] = {"client_type": client_type, "name": name}
         log.info(f"WS connect: {client_type} '{name}' (total={len(self._connections)})")
 
