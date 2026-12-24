@@ -53,18 +53,16 @@ def _video_chain(av_offset_ms: int) -> str:
 
 
 def _cdg_filters(semitones: int, av_offset_ms: int) -> list[str]:
-    # Strip trailing silence from the backing MP3 (karaoke tracks often
-    # have several seconds of dead air baked in). The naive form
-    # `silenceremove=stop_periods=-1` also strips mid-track silences,
-    # which creates audio PTS jumps while the CDG video keeps running —
-    # the player then sees A/V drift and stutters. Reverse + strip-head +
-    # reverse drops only the tail silence, and `aresample=async=1000`
-    # absorbs any residual PTS jitter after the pitch/delay stages.
-    pre = ("areverse,"
-           "silenceremove=start_periods=1:start_duration=2:start_threshold=-50dB,"
-           "areverse,"
-           "aresample=async=1000")
-    audio = _audio_chain(semitones, av_offset_ms, pre=pre)
+    # No silence removal on this path. The earlier `silenceremove=
+    # stop_periods=-1` stripped mid-track silence too, which left audio
+    # PTS shorter than video and caused the player to stutter. The
+    # areverse-around-silenceremove rewrite that followed broke muxer
+    # timing (ffmpeg emitted an EXT-X-DISCONTINUITY and a 0.083 s first
+    # segment, and audio dropped out entirely). Trailing dead air at
+    # the end of a karaoke MP3 is a far smaller problem than either of
+    # those, so we leave the audio untouched here and only apply the
+    # optional pitch shift + positive av-offset delay.
+    audio = _audio_chain(semitones, av_offset_ms)
     video = _video_chain(av_offset_ms)
     args: list[str] = []
     if audio:
