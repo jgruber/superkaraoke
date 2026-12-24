@@ -314,13 +314,18 @@ function initScreen() {
           // high-bitrate videos end up with only ~3 s of head-room on
           // constrained devices.
           maxBufferSize: 0,
-          // Stop hls.js from seeking forward on stalls. Its default
-          // (nudgeMaxRetry=3, maxBufferHole=0.1) skips ~1 s per stall on
-          // Silk, which jumps playback forward mid-song and cumulatively
-          // cuts off the end of each track. We'd rather pause briefly on
-          // a real underrun than silently fast-forward through content.
+          // Completely disable hls.js' stall-nudge and gap-skip. Its
+          // defaults (nudgeMaxRetry=3, nudgeOffset=0.1, maxBufferHole=
+          // 0.1) treat any sub-second buffer stall as something to seek
+          // past, which on Silk skipped ~1 s per stall mid-song and
+          // cumulatively cut the end off every track. We belt-and-brace
+          // the three relevant knobs: no retries, zero-length nudge,
+          // and a gap-size threshold large enough that no real-world
+          // hole ever qualifies. A real underrun now pauses briefly
+          // instead of silently fast-forwarding.
           nudgeMaxRetry: 0,
-          maxBufferHole: 1.0,
+          nudgeOffset: 0,
+          maxBufferHole: 60,
           debug: false,
         })
         this._hls = hls
