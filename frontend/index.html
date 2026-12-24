@@ -11,22 +11,21 @@
 
 <div
   x-data="initApp()"
-  x-init="init()"
   class="min-h-screen flex flex-col"
 >
 
   <!-- ── Top nav ─────────────────────────────────────────────────────────── -->
   <header class="sticky top-0 z-30 border-b border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-gray-950/90 backdrop-blur-sm">
-    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
-      <span class="text-xl">🎤</span>
-      <span class="font-bold text-lg tracking-tight text-brand-600 dark:text-brand-400">SuperKaraoke</span>
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center gap-2 sm:gap-3">
+      <span class="text-xl shrink-0">🎤</span>
+      <span class="hidden md:inline font-bold text-lg tracking-tight text-brand-600 dark:text-brand-400">SuperKaraoke</span>
 
-      <nav class="hidden sm:flex items-center gap-1 ml-4">
-        <a href="/"        class="btn-ghost text-sm font-medium">Queue</a>
-        <a href="/library" class="btn-ghost text-sm font-medium">Library</a>
+      <nav class="flex items-center gap-0.5 sm:gap-1 sm:ml-4">
+        <a href="/"        class="btn-ghost text-sm font-medium px-2 sm:px-3">Queue</a>
+        <a href="/library" class="btn-ghost text-sm font-medium px-2 sm:px-3">Library</a>
         <a href="/screen" target="_blank"
            title="Open Screen"
-           class="w-9 h-9 rounded-full flex items-center justify-center transition-colors
+           class="w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0
                   bg-brand-100 hover:bg-brand-200 dark:bg-brand-900 dark:hover:bg-brand-800
                   text-brand-700 dark:text-brand-300">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
@@ -44,27 +43,87 @@
         :title="connected ? 'Live' : 'Reconnecting...'"
       ></span>
 
-      <!-- Dark mode toggle -->
-      <button @click="toggleTheme()" class="btn-ghost p-2 rounded-lg" :title="darkMode ? 'Light mode' : 'Dark mode'">
-        <template x-if="darkMode">
+      <!-- Settings menu (gear) -->
+      <div class="relative">
+        <button
+          @click="settingsOpen = !settingsOpen"
+          title="Settings"
+          class="btn-ghost p-2 rounded-lg"
+        >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-          </svg>
-        </template>
-        <template x-if="!darkMode">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.574 2.25.072 2.573-1.065z"/>
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
           </svg>
-        </template>
-      </button>
+        </button>
+
+        <div
+          x-show="settingsOpen"
+          @click.outside="settingsOpen = false"
+          x-transition:enter="transition ease-out duration-100"
+          x-transition:enter-start="opacity-0 scale-95"
+          x-transition:enter-end="opacity-100 scale-100"
+          x-transition:leave="transition ease-in duration-75"
+          x-transition:leave-start="opacity-100 scale-100"
+          x-transition:leave-end="opacity-0 scale-95"
+          class="absolute right-0 mt-1 w-56 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700
+                 bg-white dark:bg-gray-900 py-1 z-50"
+        >
+          <button
+            @click="toggleTheme(); settingsOpen = false"
+            class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center gap-3"
+          >
+            <template x-if="darkMode">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+              </svg>
+            </template>
+            <template x-if="!darkMode">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+              </svg>
+            </template>
+            <span x-text="darkMode ? 'Light mode' : 'Dark mode'"></span>
+          </button>
+
+          <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
+
+          <a
+            href="/calibrate"
+            target="_blank"
+            @click="settingsOpen = false"
+            class="px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center gap-3"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>Calibrate A/V</span>
+          </a>
+
+          <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
+
+          <button
+            @click="openUpdates()"
+            class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center gap-3"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0012.5 1.5M18.5 9A7 7 0 006 7.5"/>
+            </svg>
+            <span>Updates…</span>
+          </button>
+        </div>
+      </div>
 
       <!-- ── Profile chip ────────────────────────────────────────────────── -->
       <div class="relative" x-show="authReady">
         <button
           @click="toggleProfile()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors
+          class="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-full text-sm font-medium transition-colors
                  bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700
                  text-gray-700 dark:text-gray-300"
         >
@@ -73,8 +132,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
           </svg>
-          <span x-text="displayUser" class="max-w-[120px] truncate"></span>
-          <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <span x-text="displayUser" class="hidden sm:inline max-w-[120px] truncate"></span>
+          <svg class="w-3 h-3 opacity-60 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
@@ -95,6 +154,53 @@
           <!-- Client IP -->
           <template x-if="clientIp">
             <div class="px-4 py-1.5 text-xs text-gray-400 dark:text-gray-500 font-mono" x-text="clientIp"></div>
+          </template>
+
+          <!-- Agent key (bearer token for MCP tools) -->
+          <template x-if="agentKey">
+            <div class="px-4 py-2 border-t border-gray-100 dark:border-gray-800">
+              <div class="flex items-center justify-between text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-widest font-medium mb-1">
+                <span>Agent key</span>
+                <span class="normal-case tracking-normal text-gray-400 dark:text-gray-500">for MCP</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <code
+                  class="flex-1 font-mono text-sm px-2 py-1 rounded bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 select-all"
+                  x-text="agentKey"
+                ></code>
+                <button
+                  @click.stop="copyAgentKey()"
+                  :title="agentKeyCopied ? 'Copied!' : 'Copy to clipboard'"
+                  class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400 transition-colors"
+                >
+                  <template x-if="!agentKeyCopied">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                    </svg>
+                  </template>
+                  <template x-if="agentKeyCopied">
+                    <svg class="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    </svg>
+                  </template>
+                </button>
+                <button
+                  @click.stop="rotateAgentKey()"
+                  :disabled="agentKeyRotating"
+                  title="Regenerate key (revokes the old one)"
+                  class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400 disabled:opacity-50 transition-colors"
+                >
+                  <svg class="w-4 h-4" :class="agentKeyRotating ? 'animate-spin' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0012.5 1.5M18.5 9A7 7 0 006 7.5"/>
+                  </svg>
+                </button>
+              </div>
+              <p class="mt-1 text-[10px] text-gray-400 dark:text-gray-500 leading-tight">
+                Use as Bearer token at <code class="font-mono">/mcp</code>
+              </p>
+            </div>
           </template>
 
           <!-- Local user options -->
@@ -140,11 +246,73 @@
 
     <!-- ── Now playing banner ───────────────────────────────────────────── -->
     <template x-if="nowPlaying">
-      <div class="card px-4 py-4 flex items-center gap-4 bg-brand-50 dark:bg-brand-950 border-brand-200 dark:border-brand-800">
+      <div class="card px-4 py-4 flex flex-wrap items-center gap-x-4 gap-y-3 bg-brand-50 dark:bg-brand-950 border-brand-200 dark:border-brand-800">
         <div class="flex-1 min-w-0">
           <p class="text-xs text-brand-600 dark:text-brand-400 uppercase tracking-widest font-medium mb-0.5">Now Playing</p>
           <p class="font-semibold truncate" x-text="nowPlaying.song?.title || nowPlaying.title"></p>
           <p class="text-sm text-gray-500 dark:text-gray-400" x-text="'Requested by ' + (nowPlaying.user || nowPlaying.song?.user || '')"></p>
+        </div>
+
+        <!-- Pitch (semitones) — rebroadcasts to every screen -->
+        <div class="flex items-center gap-1 rounded-xl px-2 py-1
+                    bg-white/70 dark:bg-gray-900/40 border border-brand-200 dark:border-brand-800">
+          <span class="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-widest font-medium pr-1">Key</span>
+          <button
+            @click="adjustPitch(-1)"
+            :disabled="semitones <= -12"
+            title="Pitch down"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-base leading-none
+                   text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900
+                   disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          >♭</button>
+          <button
+            @click="resetPitch()"
+            :disabled="semitones === 0"
+            title="Reset pitch"
+            class="min-w-[2.5rem] px-1 font-mono text-sm text-gray-700 dark:text-gray-200
+                   disabled:cursor-default enabled:hover:text-brand-600 dark:enabled:hover:text-brand-400
+                   transition-colors"
+            x-text="semitones === 0 ? '0' : (semitones > 0 ? '+' + semitones : semitones)"
+          ></button>
+          <button
+            @click="adjustPitch(1)"
+            :disabled="semitones >= 12"
+            title="Pitch up"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-base leading-none
+                   text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900
+                   disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          >♯</button>
+        </div>
+
+        <!-- A/V sync offset (ms) — positive = delay audio, negative = advance audio -->
+        <div class="flex items-center gap-1 rounded-xl px-2 py-1
+                    bg-white/70 dark:bg-gray-900/40 border border-brand-200 dark:border-brand-800">
+          <span class="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-widest font-medium pr-1">A/V</span>
+          <button
+            @click="adjustAvOffset(-20)"
+            :disabled="avOffsetMs <= -2000"
+            title="Audio earlier (video lag)"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-base leading-none
+                   text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900
+                   disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          >−</button>
+          <button
+            @click="resetAvOffset()"
+            :disabled="avOffsetMs === 0"
+            :title="avOffsetMs === 0 ? 'A/V offset' : 'Reset A/V offset'"
+            class="min-w-[3.5rem] px-1 font-mono text-sm text-gray-700 dark:text-gray-200
+                   disabled:cursor-default enabled:hover:text-brand-600 dark:enabled:hover:text-brand-400
+                   transition-colors"
+            x-text="avOffsetMs === 0 ? '0 ms' : (avOffsetMs > 0 ? '+' + avOffsetMs + ' ms' : avOffsetMs + ' ms')"
+          ></button>
+          <button
+            @click="adjustAvOffset(20)"
+            :disabled="avOffsetMs >= 2000"
+            title="Audio later (audio lead)"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-base leading-none
+                   text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900
+                   disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          >+</button>
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
@@ -233,7 +401,8 @@
               <div class="flex-1 min-w-0">
                 <p class="font-medium text-sm truncate leading-snug" x-text="song.title"></p>
                 <div class="flex items-center gap-2 mt-0.5">
-                  <span x-show="song.artist" class="text-xs text-gray-500 dark:text-gray-400 truncate" x-text="song.artist"></span>
+                  <span class="text-xs text-gray-500 dark:text-gray-400 truncate"
+                        x-text="[song.artist, song.year, song.genre].filter(v => v !== null && v !== undefined && v !== '' && v !== 0).join(' – ')"></span>
                   <span x-show="isInQueue(song.id)" class="badge badge-purple shrink-0">In Queue</span>
                 </div>
               </div>
@@ -373,6 +542,96 @@
           <span x-text="loginLoading ? 'Signing in…' : 'Sign in'"></span>
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════
+       UPDATES MODAL
+  ════════════════════════════════════════════════════════════════════════ -->
+  <div
+    x-show="updatesModal"
+    x-transition:enter="transition-opacity duration-200"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    x-transition:leave="transition-opacity duration-150"
+    x-transition:leave-start="opacity-100"
+    x-transition:leave-end="opacity-0"
+    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+    @click.self="updatesModal = false"
+  >
+    <div class="card w-full max-w-lg shadow-2xl flex flex-col max-h-[85vh]">
+      <div class="px-5 pt-5 pb-3 border-b border-gray-200 dark:border-gray-800 shrink-0 flex items-center">
+        <svg class="w-5 h-5 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0012.5 1.5M18.5 9A7 7 0 006 7.5"/>
+        </svg>
+        <h2 class="font-semibold text-base">Updates</h2>
+        <button @click="updatesModal = false" class="ml-auto btn-ghost p-1 text-gray-400">✕</button>
+      </div>
+
+      <div class="p-5 space-y-5 overflow-y-auto">
+        <!-- yt-dlp row -->
+        <div class="flex items-start gap-3">
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-sm">yt-dlp</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate"
+               x-text="updates.versions?.yt_dlp || '—'"></p>
+            <p x-show="updates.versions?.bgutil_plugin" class="text-[11px] text-gray-400 dark:text-gray-500 font-mono truncate">
+              bgutil plugin: <span x-text="updates.versions?.bgutil_plugin || '—'"></span>
+            </p>
+          </div>
+          <button
+            @click="runUpdateYtdlp()"
+            :disabled="updates.busyYt"
+            class="btn-primary text-xs px-3 py-1.5 shrink-0"
+          >
+            <span x-text="updates.busyYt ? 'Updating…' : 'Update'"></span>
+          </button>
+        </div>
+
+        <!-- PO-token sidecar row -->
+        <div class="flex items-start gap-3 border-t border-gray-100 dark:border-gray-800 pt-4">
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-sm">PO-token service</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate"
+               x-text="updates.versions?.po_token_sidecar?.version
+                        ? ('v' + updates.versions.po_token_sidecar.version
+                           + (updates.versions.po_token_sidecar.server_uptime
+                              ? (' · up ' + Math.round(updates.versions.po_token_sidecar.server_uptime) + 's')
+                              : ''))
+                        : (updates.versions?.po_token_sidecar?.error || '—')"></p>
+          </div>
+          <button
+            @click="runUpdatePoToken()"
+            :disabled="updates.busyPot || !updates.versions?.portainer_ready"
+            :title="updates.versions?.portainer_ready ? '' : 'SK_PORTAINER_* env vars not set on this container'"
+            class="btn-primary text-xs px-3 py-1.5 shrink-0"
+          >
+            <span x-text="updates.busyPot ? 'Pulling…' : 'Update'"></span>
+          </button>
+        </div>
+
+        <!-- Result area -->
+        <div x-show="updates.result"
+             class="text-xs rounded-lg p-3 border"
+             :class="updates.ok
+                      ? 'border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/40 text-green-800 dark:text-green-200'
+                      : 'border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200'">
+          <pre class="whitespace-pre-wrap font-mono" x-text="updates.result"></pre>
+        </div>
+
+        <p x-show="!updates.versions?.portainer_ready" class="text-[11px] text-amber-700 dark:text-amber-400">
+          Portainer not configured — the PO-token update button is disabled. Set
+          <code class="font-mono">SK_PORTAINER_URL</code>,
+          <code class="font-mono">SK_PORTAINER_TOKEN</code>,
+          <code class="font-mono">SK_PORTAINER_ENDPOINT_ID</code>, and
+          <code class="font-mono">SK_PORTAINER_STACK_ID</code> on this container.
+        </p>
+      </div>
+
+      <div class="px-5 py-3 border-t border-gray-200 dark:border-gray-800 flex justify-end">
+        <button @click="updatesModal = false" class="btn-ghost text-sm">Close</button>
+      </div>
     </div>
   </div>
 
@@ -626,15 +885,20 @@
                 <span x-show="v.duration" class="ml-2 tabular-nums" x-text="v.duration"></span>
               </p>
               <template x-for="[jid, job] in Object.entries(ytDownloads).filter(([,j]) => j.title === v.title)" :key="jid">
-                <div class="mt-1 flex items-center gap-2">
-                  <div class="flex-1 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                    <div class="h-full bg-brand-500 transition-all duration-300 rounded-full"
-                      :style="`width:${job.progress}%`"></div>
+                <div class="mt-1">
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                      <div class="h-full bg-brand-500 transition-all duration-300 rounded-full"
+                        :style="`width:${job.progress}%`"></div>
+                    </div>
+                    <span class="text-xs tabular-nums shrink-0"
+                      :class="job.status === 'done' ? 'text-green-500' : job.status === 'error' ? 'text-red-500' : 'text-gray-400'"
+                      x-text="job.status === 'done' ? '✓ Done' : job.status === 'error' ? '✕ Error' : job.progress + '%'">
+                    </span>
                   </div>
-                  <span class="text-xs tabular-nums shrink-0"
-                    :class="job.status === 'done' ? 'text-green-500' : job.status === 'error' ? 'text-red-500' : 'text-gray-400'"
-                    x-text="job.status === 'done' ? '✓ Done' : job.status === 'error' ? '✕ Error' : job.progress + '%'">
-                  </span>
+                  <p x-show="job.message && job.status !== 'done' && job.status !== 'error'"
+                     class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 italic"
+                     x-text="job.message"></p>
                 </div>
               </template>
             </div>

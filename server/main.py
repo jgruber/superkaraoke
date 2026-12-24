@@ -11,9 +11,18 @@ from .auth import is_local, get_session_user, parse_networks, has_any_users
 from .config import settings
 from .database import init_db
 from .library import library
+from .hls_manager import hls_manager
 from .stream_manager import stream_manager
 from .queue_manager import queue_manager
-from .routers import songs, queue, stream, ws, library as library_router, youtube as youtube_router
+from .routers import (
+    admin as admin_router,
+    calibrate as calibrate_router,
+    hls as hls_router,
+    mcp as mcp_router,
+    songs, queue, stream, ws,
+    library as library_router,
+    youtube as youtube_router,
+)
 from .routers.auth import router as auth_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -31,6 +40,7 @@ async def lifespan(app: FastAPI):
     log.info("Server ready. Library scan running in background (%s)", settings.media_dir)
     yield
     library.stop_watcher()
+    await hls_manager.shutdown()
     await stream_manager.shutdown()
 
 
@@ -44,7 +54,9 @@ app = FastAPI(title="SuperKaraoke", lifespan=lifespan)
 _EXEMPT_PREFIXES = (
     "/api/auth/",   # login, logout, me — always open
     "/ws",          # WebSocket
-    "/stream/",     # media streams
+    "/stream/",     # legacy media streams
+    "/hls/",        # live HLS playlists + segments
+    "/mcp",         # MCP endpoint — auth happens via Bearer agent key inside
     "/health",
     "/assets/",
     "/favicon",
@@ -78,12 +90,16 @@ async def auth_middleware(request: Request, call_next):
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 
-app.include_router(auth_router,           prefix="/api")
-app.include_router(songs.router,          prefix="/api")
-app.include_router(queue.router,          prefix="/api")
-app.include_router(library_router.router, prefix="/api")
-app.include_router(youtube_router.router, prefix="/api")
+app.include_router(auth_router,             prefix="/api")
+app.include_router(admin_router.router,     prefix="/api")
+app.include_router(songs.router,            prefix="/api")
+app.include_router(queue.router,            prefix="/api")
+app.include_router(library_router.router,   prefix="/api")
+app.include_router(youtube_router.router,   prefix="/api")
+app.include_router(calibrate_router.router, prefix="/api")
+app.include_router(mcp_router.router)   # /mcp (no /api prefix — MCP convention)
 app.include_router(stream.router)
+app.include_router(hls_router.router)
 app.include_router(ws.router)
 
 # ── Static / HTML ─────────────────────────────────────────────────────────────
@@ -108,6 +124,10 @@ if _static_dir.exists():
     @app.get("/library")
     async def library_page():
         return FileResponse(str(_static_dir / "library.html"))
+
+    @app.get("/calibrate")
+    async def calibrate_page():
+        return FileResponse(str(_static_dir / "calibrate.html"))
 
 else:
     @app.get("/")

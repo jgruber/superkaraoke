@@ -11,7 +11,6 @@
 
   <div
     x-data="initScreen()"
-    x-init="init()"
     class="relative w-full h-screen flex items-center justify-center bg-black"
   >
 
@@ -132,19 +131,37 @@
           :style="`width: ${(playProgress * 100).toFixed(2)}%`"
         ></div>
       </div>
-      <!-- Top-right: title + user -->
-      <div class="absolute top-5 right-5 text-right max-w-xs">
-        <div class="bg-black/60 backdrop-blur-sm rounded-xl px-4 py-3">
+      <!-- Top-right: title + user (visible only during the first and last 10% of the song) -->
+      <div
+        class="absolute top-5 right-5 text-right max-w-xs"
+        x-show="playProgress < 0.1 || playProgress > 0.9"
+        x-transition:enter="transition-opacity duration-500"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        x-transition:leave="transition-opacity duration-500"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+      >
+        <div class="bg-black/75 rounded-xl px-4 py-3">
           <p class="text-xs text-gray-400 uppercase tracking-widest mb-0.5">Now Playing</p>
           <p class="text-white font-semibold leading-snug text-base" x-text="nowPlaying?.song?.title || nowPlaying?.title"></p>
           <p class="text-gray-400 text-sm" x-text="'♪ ' + (nowPlaying?.user || '')"></p>
         </div>
       </div>
 
-      <!-- Bottom-right: up next -->
+      <!-- Bottom-right: up next (visible only during the first and last 10% of the song) -->
       <template x-if="upNext">
-        <div class="absolute bottom-5 right-5 text-right max-w-xs">
-          <div class="bg-black/60 backdrop-blur-sm rounded-xl px-4 py-3">
+        <div
+          class="absolute bottom-5 right-5 text-right max-w-xs"
+          x-show="playProgress < 0.1 || playProgress > 0.9"
+          x-transition:enter="transition-opacity duration-500"
+          x-transition:enter-start="opacity-0"
+          x-transition:enter-end="opacity-100"
+          x-transition:leave="transition-opacity duration-500"
+          x-transition:leave-start="opacity-100"
+          x-transition:leave-end="opacity-0"
+        >
+          <div class="bg-black/75 rounded-xl px-4 py-3">
             <p class="text-xs text-gray-400 uppercase tracking-widest mb-0.5">Up Next</p>
             <p class="text-white text-sm font-medium" x-text="upNext.title"></p>
             <p class="text-gray-400 text-xs" x-text="'— ' + upNext.user"></p>
@@ -152,39 +169,6 @@
         </div>
       </template>
 
-      <!-- Bottom-left: pitch control -->
-      <div class="absolute bottom-5 left-5 pointer-events-auto">
-        <div class="bg-black/60 backdrop-blur-sm rounded-xl px-3 py-2 flex items-center gap-2">
-          <button
-            @click="adjustPitch(-1)"
-            :disabled="semitones <= -12"
-            class="w-7 h-7 rounded-lg flex items-center justify-center text-white hover:bg-white/20 disabled:opacity-30 transition-colors text-lg leading-none"
-            title="Pitch down"
-          >♭</button>
-
-          <div class="text-center min-w-[3rem]">
-            <p class="text-xs text-gray-400 uppercase tracking-widest leading-none mb-0.5">Key</p>
-            <p
-              class="text-white font-mono font-semibold text-sm leading-none"
-              x-text="semitones === 0 ? '0' : (semitones > 0 ? '+' : '') + semitones"
-            ></p>
-          </div>
-
-          <button
-            @click="adjustPitch(1)"
-            :disabled="semitones >= 12"
-            class="w-7 h-7 rounded-lg flex items-center justify-center text-white hover:bg-white/20 disabled:opacity-30 transition-colors text-lg leading-none"
-            title="Pitch up"
-          >♯</button>
-
-          <button
-            x-show="semitones !== 0"
-            @click="resetPitch()"
-            class="ml-1 text-xs text-gray-400 hover:text-white transition-colors"
-            title="Reset pitch"
-          >↺</button>
-        </div>
-      </div>
     </div>
 
     <!-- Tap-to-start overlay (autoplay blocked) -->

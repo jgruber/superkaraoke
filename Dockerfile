@@ -49,4 +49,4 @@ EXPOSE 8080
 # Declare mount points so Docker knows these are external volumes
 VOLUME ["/media/karaoke", "/data"]
 
-CMD ["python", "run.py"]
+CMD ["sh", "-c", "pip install --no-cache-dir -U yt-dlp bgutil-ytdlp-pot-provider || echo '[startup] yt-dlp upgrade failed, keeping baked-in versions'; exec python run.py"]

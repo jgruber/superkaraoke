@@ -28,6 +28,8 @@ function initApp() {
     queue:      [],
     nowPlaying: null,
     paused:     false,
+    semitones:  0,     // current playback pitch (server-side, global)
+    avOffsetMs: 0,     // current A/V sync offset in ms (server-side, global)
 
     // Enqueue modal
     modal:     null,   // song being confirmed
@@ -46,6 +48,9 @@ function initApp() {
     isLocal:     false,  // true = client IP is in allowed_networks
     isBootstrap: false,  // true = no users exist yet
     authReady:   false,  // true once /api/auth/me has responded
+    agentKey:    null,   // 6-char bearer token for the MCP endpoint
+    agentKeyRotating: false,
+    agentKeyCopied:   false,
 
     // Login modal
     showLogin:      false,
@@ -54,10 +59,17 @@ function initApp() {
     loginError:     null,
     loginLoading:   false,
 
+    // Settings dropdown (gear)
+    settingsOpen:    false,
+
     // Profile dropdown
     profileOpen:     false,
     clientIp:        null,
     allowedNetworks: null,   // comma-separated CIDRs from server config
+
+    // Updates modal
+    updatesModal:    false,
+    updates:         { versions: null, busyYt: false, busyPot: false, result: '', ok: true },
 
     // User management modal
     usersModal:      false,
@@ -108,6 +120,7 @@ function initApp() {
           this.isBootstrap     = d.bootstrap        || false
           this.clientIp        = d.client_ip        || null
           this.allowedNetworks = d.allowed_networks || null
+          this.agentKey        = d.agent_key        || null
         } else if (res.status === 401) {
           this.showLogin = true
         }
@@ -135,6 +148,7 @@ function initApp() {
         }
         const d = await res.json()
         this.authUser  = d.username
+        this.agentKey  = d.agent_key || null
         this.isLocal   = false
         this.showLogin = false
         this.loginUser = ''
@@ -149,9 +163,43 @@ function initApp() {
     async logout() {
       await fetch('/api/auth/logout', { method: 'POST' })
       this.authUser    = null
+      this.agentKey    = null
       this.isLocal     = false
       this.profileOpen = false
       this.showLogin   = true
+    },
+
+    // ── Agent key (bearer token for the MCP endpoint) ──────────────────────
+    async copyAgentKey() {
+      if (!this.agentKey) return
+      try {
+        await navigator.clipboard.writeText(this.agentKey)
+        this.agentKeyCopied = true
+        setTimeout(() => { this.agentKeyCopied = false }, 1500)
+      } catch (_) {
+        // Fallback: select-all via a temporary input
+        const i = document.createElement('input')
+        i.value = this.agentKey
+        document.body.appendChild(i)
+        i.select()
+        try { document.execCommand('copy') } catch (_) {}
+        document.body.removeChild(i)
+        this.agentKeyCopied = true
+        setTimeout(() => { this.agentKeyCopied = false }, 1500)
+      }
+    },
+
+    async rotateAgentKey() {
+      if (this.agentKeyRotating) return
+      this.agentKeyRotating = true
+      try {
+        const res = await fetch('/api/auth/agent-key/rotate', { method: 'POST' })
+        if (res.ok) {
+          const d = await res.json()
+          this.agentKey = d.agent_key
+        }
+      } catch (_) { /* swallow */ }
+      finally { this.agentKeyRotating = false }
     },
 
     // ── Profile dropdown ───────────────────────────────────────────────────
@@ -167,6 +215,94 @@ function initApp() {
         else         localStorage.removeItem('sk-username')
       }
       this.profileOpen = false
+    },
+
+    // ── Updates modal ──────────────────────────────────────────────────────
+    async openUpdates() {
+      this.settingsOpen = false
+      this.updatesModal = true
+      this.updates = { versions: null, busyYt: false, busyPot: false, result: '', ok: true }
+      await this._fetchVersions()
+    },
+
+    async _fetchVersions() {
+      try {
+        const r = await fetch('/api/admin/versions')
+        this.updates.versions = r.ok ? await r.json() : null
+      } catch {
+        this.updates.versions = null
+      }
+    },
+
+    async runUpdateYtdlp() {
+      if (this.updates.busyYt) return
+      this.updates.busyYt = true
+      this.updates.result = 'Running pip install -U yt-dlp bgutil-ytdlp-pot-provider…'
+      this.updates.ok = true
+      try {
+        const r = await fetch('/api/admin/yt-dlp/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ restart: true }),
+        })
+        const d = await r.json()
+        if (!r.ok) {
+          this.updates.result = typeof d.detail === 'string'
+            ? d.detail
+            : JSON.stringify(d.detail || d, null, 2)
+          this.updates.ok = false
+        } else {
+          const b = d.before || {}, a = d.after || {}
+          const lines = [
+            `yt-dlp:        ${b.yt_dlp} → ${a.yt_dlp}`,
+            `bgutil plugin: ${b.bgutil_plugin} → ${a.bgutil_plugin}`,
+          ]
+          if (d.restarting)      lines.push('Restarting container to pick up new code…')
+          if (d.restart_failed)  lines.push(`Restart skipped: ${d.restart_failed}`)
+          if (!d.needs_restart)  lines.push('Already at latest version.')
+          this.updates.result = lines.join('\n')
+          this.updates.ok = true
+        }
+      } catch (e) {
+        this.updates.result = String(e)
+        this.updates.ok = false
+      } finally {
+        this.updates.busyYt = false
+        // Refresh versions; on a successful restart this will fail for a few
+        // seconds before the new container comes up.
+        setTimeout(() => this._fetchVersions(), 1500)
+      }
+    },
+
+    async runUpdatePoToken() {
+      if (this.updates.busyPot) return
+      this.updates.busyPot = true
+      this.updates.result = 'Pulling bgutil-pot:latest and redeploying…'
+      this.updates.ok = true
+      try {
+        const r = await fetch('/api/admin/po-token/update', { method: 'POST' })
+        const d = await r.json()
+        if (!r.ok) {
+          this.updates.result = typeof d.detail === 'string'
+            ? d.detail
+            : JSON.stringify(d.detail || d, null, 2)
+          this.updates.ok = false
+        } else {
+          const lines = [
+            `stack:   ${d.stack_name}`,
+            `before:  ${d.before?.version || '(unreachable)'}`,
+            `after:   ${d.after?.version  || '(did not respond)'}`,
+          ]
+          this.updates.result = lines.join('\n')
+          this.updates.ok = !!d.after?.ok
+        }
+      } catch (e) {
+        this.updates.result = String(e)
+        this.updates.ok = false
+      } finally {
+        this.updates.busyPot = false
+        this._fetchVersions()
+      }
     },
 
     // ── User management modal ──────────────────────────────────────────────
@@ -286,11 +422,10 @@ function initApp() {
     // ── WebSocket ──────────────────────────────────────────────────────────
     _connectWS() {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-      this.ws = new WebSocket(`${proto}://${location.host}/ws`)
+      this.ws = new WebSocket(`${proto}://${location.host}/ws?client_type=user`)
 
       this.ws.onopen = () => {
         this.connected = true
-        this.ws.send(JSON.stringify({ client_type: 'user', name: '' }))
       }
 
       this.ws.onmessage = (ev) => {
@@ -311,19 +446,88 @@ function initApp() {
 
     _handleWS(msg) {
       if (msg.type === 'state' || msg.type === 'queue_update') {
-        this.queue      = msg.queue       || []
-        this.nowPlaying = msg.now_playing || null
-        this.paused     = msg.now_playing?.paused || false
+        this.queue = msg.queue || []
+        if (msg.now_playing) {
+          // A new song is playing — cancel any pending stop-fade and show it.
+          this._clearNowPlayingFade()
+          this.nowPlaying = msg.now_playing
+          this.paused     = msg.now_playing.paused || false
+          if (typeof msg.now_playing.semitones === 'number')
+            this.semitones = msg.now_playing.semitones
+          if (typeof msg.now_playing.av_offset_ms === 'number')
+            this.avOffsetMs = msg.now_playing.av_offset_ms
+        } else {
+          // Server says nothing's playing. Between-songs transitions send this
+          // too, with a 'play' arriving ~1–3s later once ffmpeg has started.
+          // Delay the clear so the pink banner doesn't flash to white and back.
+          this._scheduleNowPlayingFade()
+        }
       } else if (msg.type === 'play') {
+        this._clearNowPlayingFade()
         this.nowPlaying = msg
         this.paused     = false
+        if (typeof msg.semitones === 'number')   this.semitones  = msg.semitones
+        if (typeof msg.av_offset_ms === 'number') this.avOffsetMs = msg.av_offset_ms
       } else if (msg.type === 'pause') {
         this.paused = true
       } else if (msg.type === 'resume') {
         this.paused = false
       } else if (msg.type === 'stop') {
+        this._scheduleNowPlayingFade()
+      }
+    },
+
+    _scheduleNowPlayingFade() {
+      if (this._nowPlayingFadeTimer) return
+      // Keep the banner up for a few seconds; a 'play' for the next song
+      // usually arrives within 1–3s and cancels this.
+      this._nowPlayingFadeTimer = setTimeout(() => {
         this.nowPlaying = null
-        this.paused     = false
+        this.paused = false
+        this._nowPlayingFadeTimer = null
+      }, 4000)
+    },
+
+    _clearNowPlayingFade() {
+      if (this._nowPlayingFadeTimer) {
+        clearTimeout(this._nowPlayingFadeTimer)
+        this._nowPlayingFadeTimer = null
+      }
+    },
+
+    // ── Playback tweakables (pitch, A/V offset) ────────────────────────────
+    // These are server-side global settings — a single send triggers an
+    // ffmpeg restart and a fresh 'play' broadcast to every screen.
+
+    adjustPitch(delta) {
+      const next = Math.max(-12, Math.min(12, (this.semitones || 0) + delta))
+      if (next === this.semitones) return
+      this.semitones = next
+      this._sendWS({ type: 'set_pitch', semitones: next })
+    },
+
+    resetPitch() {
+      if (this.semitones === 0) return
+      this.semitones = 0
+      this._sendWS({ type: 'set_pitch', semitones: 0 })
+    },
+
+    adjustAvOffset(deltaMs) {
+      const next = Math.max(-2000, Math.min(2000, (this.avOffsetMs || 0) + deltaMs))
+      if (next === this.avOffsetMs) return
+      this.avOffsetMs = next
+      this._sendWS({ type: 'set_av_offset', offset_ms: next })
+    },
+
+    resetAvOffset() {
+      if (this.avOffsetMs === 0) return
+      this.avOffsetMs = 0
+      this._sendWS({ type: 'set_av_offset', offset_ms: 0 })
+    },
+
+    _sendWS(payload) {
+      if (this.ws?.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify(payload))
       }
     },
 
@@ -506,33 +710,47 @@ function initApp() {
     },
 
     _pollDownload(job_id) {
+      // Idempotency: never let a flaky poll POST /api/queue twice for the
+      // same job (network blip after a successful enqueue, double render,
+      // tab wake, etc.). Track completion per-job-id in a Set that outlives
+      // the ytDownloads reactive state.
+      this._ytFinishedJobs = this._ytFinishedJobs || new Set()
       const poll = async () => {
+        if (this._ytFinishedJobs.has(job_id)) return
         try {
           const res = await fetch(`/api/youtube/download/${job_id}`)
           const job = await res.json()
           this.ytDownloads = { ...this.ytDownloads, [job_id]: job }
           if (job.status === 'done') {
+            if (this._ytFinishedJobs.has(job_id)) return
+            this._ytFinishedJobs.add(job_id)
             if (job.song_id) {
-              // Use auth username if available, otherwise localStorage
               const user = this.authUser || localStorage.getItem('sk-username') || 'anonymous'
-              await fetch('/api/queue', {
-                method:  'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body:    JSON.stringify({ song_id: job.song_id, user }),
-              })
-              this.showToast(`"${job.title}" downloaded and added to queue`)
-              this.closeYouTube()
+              try {
+                await fetch('/api/queue', {
+                  method:  'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body:    JSON.stringify({ song_id: job.song_id, user }),
+                })
+                this.showToast(`"${job.title}" downloaded and added to queue`)
+                this.closeYouTube()
+              } catch {
+                this.showToast(`"${job.title}" downloaded but queue add failed`, 'error')
+              }
             } else {
               this.showToast(`"${job.title}" downloaded — search to add to queue`)
             }
             return
           }
           if (job.status === 'error') {
+            this._ytFinishedJobs.add(job_id)
             this.showToast(`Download failed: ${job.error || 'unknown error'}`, 'error')
             return
           }
           setTimeout(poll, 1500)
         } catch {
+          // Only retry on transient fetch/json errors — if we already finished,
+          // the check at the top of poll() will bail out.
           setTimeout(poll, 3000)
         }
       }
