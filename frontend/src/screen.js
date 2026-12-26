@@ -183,6 +183,14 @@ function initScreen() {
           this.currentlyPlaying = null
           this.nowPlaying = msg
           this.semitones = typeof msg.semitones === 'number' ? msg.semitones : 0
+          // Defence against a stale queue snapshot: if our view of the queue
+          // still carries the entry that just became now_playing, drop it so
+          // upNext doesn't end up equal to nowPlaying.
+          if (msg.queue_id != null) {
+            const filtered = this.queue.filter(e => e.queue_id !== msg.queue_id)
+            if (filtered.length !== this.queue.length) this.queue = filtered
+          }
+          this.upNext = this.queue[0] || null
           this._startPlayback(msg)
           break
 
