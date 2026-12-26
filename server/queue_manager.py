@@ -261,6 +261,13 @@ class QueueManager:
 
             self._now_playing = entry
             self._paused = False
+            # Tell clients the song moved off the queue and became now_playing
+            # BEFORE kicking off _play (which can take a few seconds to build
+            # the HLS session). Otherwise clients keep the popped song at
+            # queue[0] until the next unrelated broadcast and the screen's
+            # "Up Next" derivation (queue[0]) ends up pointing at whatever is
+            # now_playing.
+            await self._broadcast_queue()
             await self._play(entry)
             self._now_playing = None
             self._paused = False
